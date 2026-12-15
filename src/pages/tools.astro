@@ -1,0 +1,134 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { PROMPTS, RESOURCES, TOOLS, TOOL_CATEGORIES } from '../data/mcpPortal';
+
+const toolByName = Object.fromEntries(TOOLS.map((t) => [t.name, t]));
+---
+
+<BaseLayout
+  title="Katalog Tools, Resources & Prompts — KarawangDev MCP"
+  description="Daftar lengkap 9 MCP tools, 5 MCP resources, dan 3 workflow prompts resmi KarawangDev untuk Open Karawang, Karawang Theme, KarawangSans, dan API komunitas."
+  path="/tools"
+  activeNav="tools"
+  breadcrumbs={[{ name: 'Tools & Resources', item: '/tools' }]}
+>
+  <section class="hero">
+    <div class="hero-inner">
+      <span class="kicker">CAPABILITIES CATALOG</span>
+      <h1>{TOOLS.length} Tools, {RESOURCES.length} Resources &amp; {PROMPTS.length} Prompts</h1>
+      <p class="lead">
+        Seluruh kapabilitas bersifat read-only dan idempotent — aman dipanggil otomatis oleh AI coding assistant tanpa autentikasi.
+      </p>
+    </div>
+  </section>
+
+  <main class="container" id="main">
+    {TOOL_CATEGORIES.map((cat) => (
+      <section class="section">
+        <h2>{cat.label}</h2>
+        <div class="grid-2" style="margin-top: 1rem;">
+          {cat.tools.map((name) => {
+            const tool = toolByName[name];
+            if (!tool) return null;
+            const props = Object.entries(tool.inputSchema?.properties || {});
+            return (
+              <article class="card">
+                <div class="tool-head">
+                  <span class="mono tool-name">{tool.name}</span>
+                  <span class="badge">readOnly</span>
+                </div>
+                <p class="muted" style="margin: 0.5rem 0 0.85rem;">{tool.description}</p>
+                {props.length > 0 ? (
+                  <div class="params">
+                    {props.map(([key, schema]) => (
+                      <div class="param-row">
+                        <span class="mono param-key">{key}</span>
+                        <span class="muted param-desc">{(schema as { description?: string }).description || ''}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p class="mono" style="font-size:0.78rem;color:var(--subtle);">Tanpa parameter</p>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      </section>
+    ))}
+
+    <section class="section">
+      <h2>MCP Resources (Context Files)</h2>
+      <div class="grid-2" style="margin-top: 1rem;">
+        {RESOURCES.map((res) => (
+          <article class="card">
+            <div class="tool-head">
+              <span class="mono tool-name">{res.uri}</span>
+              <span class="badge">{res.mimeType}</span>
+            </div>
+            <h3 style="margin-top:0.45rem;font-size:0.98rem;">{res.name}</h3>
+            <p class="muted" style="margin-top:0.3rem;">{res.description}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>MCP Prompts (Workflow Templates)</h2>
+      <div class="grid-3" style="margin-top: 1rem;">
+        {PROMPTS.map((prompt) => (
+          <article class="card">
+            <div class="mono tool-name">{prompt.name}</div>
+            <p class="muted" style="margin-top:0.45rem;">{prompt.description}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+  </main>
+</BaseLayout>
+
+<style>
+  .section { margin-bottom: 3rem; }
+  h2 { font-size: 1.35rem; }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 1rem;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1rem;
+  }
+  .tool-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .tool-name { color: var(--emerald-bright); font-size: 0.9rem; font-weight: 600; }
+  .badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--emerald-bright);
+    background: var(--emerald-soft);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+  }
+  .params {
+    border-top: 1px solid var(--border);
+    padding-top: 0.65rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .param-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+  .param-key { font-size: 0.78rem; color: var(--text); }
+  .param-desc { font-size: 0.82rem; }
+  .muted { color: var(--muted); font-size: 0.9rem; }
+</style>

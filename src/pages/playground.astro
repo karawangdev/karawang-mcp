@@ -1,0 +1,27 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import McpPlayground from '../components/McpPlayground.astro';
+import { MCP_ENDPOINT, TOOLS } from '../data/mcpPortal';
+---
+
+<BaseLayout
+  title="Live MCP Playground — KarawangDev MCP Server"
+  description="Uji langsung Streamable HTTP JSON-RPC endpoint KarawangDev MCP (/mcp) dari browser untuk melihat respons tools/call dan tools/list secara real-time."
+  path="/playground"
+  activeNav="playground"
+  breadcrumbs={[{ name: 'Playground', item: '/playground' }]}
+>
+  <section class="hero">
+    <div class="hero-inner">
+      <span class="kicker">INTERACTIVE SANDBOX</span>
+      <h1>Uji KarawangDev MCP Secara Live di Browser</h1>
+      <p class="lead">
+        Kirim JSON-RPC 2.0 request ke <span class="mono">{MCP_ENDPOINT}</span> untuk melihat respons langsung dari {TOOLS.length} tools sebelum memasangnya di Cursor atau Claude.
+      </p>
+    </div>
+  </section>
+
+  <main class="container" id="main">
+    <McpPlayground />
+  </main>
+</BaseLayout>

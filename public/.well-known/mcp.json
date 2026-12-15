@@ -1,0 +1,25 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-07-09/server.schema.json",
+  "name": "com.karawangdev/mcp",
+  "description": "Official KarawangDev MCP Server for Open Karawang civic datasets, community showcase/events, Karawang Theme color tokens, and KarawangSans font.",
+  "version": "1.0.0",
+  "repository": {
+    "url": "https://github.com/karawangdev/karawang-mcp",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "transport_type": "streamable-http",
+      "url": "https://mcp.karawangdev.com/mcp"
+    }
+  ],
+  "packages": [
+    {
+      "registry_type": "github",
+      "identifier": "karawangdev/karawang-mcp",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

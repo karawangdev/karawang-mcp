@@ -1,0 +1,125 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { CLIENT_CONFIGS, ECOSYSTEM, FAQ_ITEMS, MCP_ENDPOINT, REPO_URL } from '../data/mcpPortal';
+---
+
+<BaseLayout
+  title="Panduan Setup & Integrasi Client — KarawangDev MCP"
+  description="Cara pasang KarawangDev MCP Server di Cursor, Claude Code, Claude Desktop, VS Code Copilot, Windsurf, dan Antigravity lewat Remote HTTP maupun stdio lokal."
+  path="/docs"
+  activeNav="docs"
+  breadcrumbs={[{ name: 'Docs', item: '/docs' }]}
+>
+  <section class="hero">
+    <div class="hero-inner">
+      <span class="kicker">DOCUMENTATION</span>
+      <h1>Cara Memasang KarawangDev MCP</h1>
+      <p class="lead">
+        Pilih salah satu konfigurasi client di bawah ini. Endpoint resmi Streamable HTTP aktif di <span class="mono">{MCP_ENDPOINT}</span>.
+      </p>
+    </div>
+  </section>
+
+  <main class="container" id="main">
+    <section class="section">
+      <h2>Konfigurasi per AI Client</h2>
+      <div class="grid-2" style="margin-top: 1rem;">
+        {CLIENT_CONFIGS.map((cfg) => (
+          <article class="card">
+            <h3>{cfg.label}</h3>
+            <p class="muted" style="margin: 0.35rem 0 0.8rem;">{cfg.desc}</p>
+            <pre>{cfg.code}</pre>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>Contoh Prompt Setelah Terpasang</h2>
+      <div class="grid-3" style="margin-top: 1rem;">
+        <article class="card">
+          <h3>Aplikasi Data Daerah</h3>
+          <p class="muted" style="margin-top:0.4rem;">
+            "Ambil daftar 30 kecamatan &amp; 12 kawasan industri Karawang dari Open Karawang lalu buatkan select dropdown React beserta koordinatnya."
+          </p>
+        </article>
+        <article class="card">
+          <h3>Integrasi Theme &amp; Font</h3>
+          <p class="muted" style="margin-top:0.4rem;">
+            "Terapkan CSS variables Karawang: Sanggabuana dan stylesheet KarawangSans resmi ke file layout Astro proyek ini."
+          </p>
+        </article>
+        <article class="card">
+          <h3>Brief Komunitas</h3>
+          <p class="muted" style="margin-top:0.4rem;">
+            "Cek statistik terbaru KarawangDev, proyek showcase topik AI, dan kondisi cuaca Karawang saat ini."
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>Sumber Upstream yang Dihubungkan</h2>
+      <div class="grid-3" style="margin-top: 1rem;">
+        {ECOSYSTEM.portals.map((p) => (
+          <article class="card">
+            <h3><a href={p.url} target="_blank" rel="noopener" class="link">{p.name}</a></h3>
+            <ul class="api-list">
+              {p.apis.map((api) => (
+                <li class="mono">{api.replace('https://', '')}</li>
+              ))}
+            </ul>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>Pertanyaan Umum (FAQ)</h2>
+      <div class="grid-2" style="margin-top: 1rem;">
+        {FAQ_ITEMS.map((item) => (
+          <article class="card">
+            <h3>{item.q}</h3>
+            <p class="muted" style="margin-top: 0.45rem;">{item.a}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
+      <div>
+        <h3>Ingin berkontribusi tool baru?</h3>
+        <p class="muted">Tambahkan skema &amp; handler di <span class="mono">src/mcp/server.mjs</span> dan jalankan <span class="mono">npm test</span>.</p>
+      </div>
+      <a href={REPO_URL} target="_blank" rel="noopener" class="btn btn-primary">Buka GitHub Repo &rarr;</a>
+    </section>
+  </main>
+</BaseLayout>
+
+<style>
+  .section { margin-bottom: 3rem; }
+  h2 { font-size: 1.35rem; }
+  h3 { font-size: 1rem; color: var(--text); }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 1rem;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1rem;
+  }
+  .muted { color: var(--muted); font-size: 0.9rem; }
+  .link { color: var(--emerald-bright); text-decoration: none; }
+  .link:hover { text-decoration: underline; }
+  .api-list {
+    margin-top: 0.65rem;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+</style>

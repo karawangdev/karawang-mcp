@@ -1,0 +1,300 @@
+---
+interface Props {
+  endpoint?: string;
+}
+
+const { endpoint = '/mcp' } = Astro.props;
+
+const PRESETS = [
+  {
+    id: 'estates',
+    label: 'Kawasan Industri (Open Karawang)',
+    tool: 'query_open_dataset',
+    args: { slug: 'estates', limit: 5 },
+  },
+  {
+    id: 'search',
+    label: 'Cari Wilayah / Kode Pos',
+    tool: 'search_open_karawang',
+    args: { query: 'telukjambe', limit: 8 },
+  },
+  {
+    id: 'community',
+    label: 'Stats Komunitas Live',
+    tool: 'get_community_overview',
+    args: { section: 'stats' },
+  },
+  {
+    id: 'weather',
+    label: 'Cuaca Karawang Saat Ini',
+    tool: 'get_karawang_weather',
+    args: {},
+  },
+  {
+    id: 'theme',
+    label: 'Token Karawang: Sanggabuana',
+    tool: 'get_karawang_theme',
+    args: { variant: 'sanggabuana', target: 'tokens' },
+  },
+  {
+    id: 'font',
+    label: 'CDN & Bobot KarawangSans',
+    tool: 'get_karawang_font',
+    args: { weight: 'bold', includeCss: false },
+  },
+];
+---
+
+<section class="playground-shell" id="mcp-playground" data-endpoint={endpoint}>
+  <div class="pg-top">
+    <div>
+      <span class="badge-live">STREAMABLE HTTP JSON-RPC 2.0</span>
+      <h2>Live MCP Tool Playground</h2>
+      <p class="muted">
+        Uji langsung panggilan <span class="mono">tools/call</span> ke endpoint <span class="mono">https://mcp.karawangdev.com/mcp</span> dari browser.
+      </p>
+    </div>
+    <div class="pg-presets" role="group" aria-label="Preset MCP">
+      {PRESETS.map((p, idx) => (
+        <button
+          type="button"
+          class={`pg-preset ${idx === 0 ? 'active' : ''}`}
+          data-tool={p.tool}
+          data-args={JSON.stringify(p.args, null, 2)}
+        >
+          {p.label}
+        </button>
+      ))}
+    </div>
+  </div>
+
+  <div class="pg-grid">
+    <div class="pg-pane">
+      <div class="pg-field">
+        <label for="mcp-tool-select">Tool Name</label>
+        <select id="mcp-tool-select" class="mono">
+          <option value="query_open_dataset">query_open_dataset</option>
+          <option value="search_open_karawang">search_open_karawang</option>
+          <option value="list_open_datasets">list_open_datasets</option>
+          <option value="get_community_overview">get_community_overview</option>
+          <option value="search_showcase_projects">search_showcase_projects</option>
+          <option value="get_builder_leaderboard">get_builder_leaderboard</option>
+          <option value="get_karawang_weather">get_karawang_weather</option>
+          <option value="get_karawang_theme">get_karawang_theme</option>
+          <option value="get_karawang_font">get_karawang_font</option>
+        </select>
+      </div>
+
+      <div class="pg-field">
+        <label for="mcp-args-input">Arguments (JSON)</label>
+        <textarea id="mcp-args-input" class="mono" rows="7" spellcheck="false">{JSON.stringify(PRESETS[0].args, null, 2)}</textarea>
+      </div>
+
+      <div class="pg-actions">
+        <button type="button" id="mcp-run-btn" class="btn btn-primary">Jalankan tools/call</button>
+        <button type="button" id="mcp-list-btn" class="btn">Panggil tools/list</button>
+      </div>
+    </div>
+
+    <div class="pg-pane">
+      <div class="pg-meta">
+        <span class="mono" id="mcp-status-badge">Siap dijalankan</span>
+        <span class="mono" id="mcp-latency-badge">— ms</span>
+      </div>
+      <pre id="mcp-output" class="mono" style="min-height: 260px; max-height: 430px; overflow: auto;">Klik "Jalankan tools/call" untuk mengirim request JSON-RPC 2.0 ke {endpoint}...</pre>
+    </div>
+  </div>
+</section>
+
+<script is:inline>
+  (() => {
+    const root = document.getElementById('mcp-playground');
+    if (!root) return;
+    const endpoint = root.getAttribute('data-endpoint') || '/mcp';
+    const toolSelect = document.getElementById('mcp-tool-select');
+    const argsInput = document.getElementById('mcp-args-input');
+    const runBtn = document.getElementById('mcp-run-btn');
+    const listBtn = document.getElementById('mcp-list-btn');
+    const output = document.getElementById('mcp-output');
+    const statusBadge = document.getElementById('mcp-status-badge');
+    const latencyBadge = document.getElementById('mcp-latency-badge');
+    const presets = root.querySelectorAll('.pg-preset');
+
+    let reqId = 1;
+
+    presets.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        presets.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const tool = btn.getAttribute('data-tool') || 'query_open_dataset';
+        const args = btn.getAttribute('data-args') || '{}';
+        if (toolSelect) toolSelect.value = tool;
+        if (argsInput) argsInput.value = args;
+      });
+    });
+
+    async function sendRpc(payload) {
+      if (!output || !statusBadge || !latencyBadge) return;
+      statusBadge.textContent = 'Mengirim JSON-RPC...';
+      latencyBadge.textContent = '...';
+      const t0 = performance.now();
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const elapsed = Math.round(performance.now() - t0);
+        latencyBadge.textContent = `${elapsed} ms`;
+        statusBadge.textContent = `HTTP ${res.status} · ${res.headers.get('Mcp-Protocol-Version') || '2025-03-26'}`;
+        const text = await res.text();
+        try {
+          const parsed = JSON.parse(text);
+          output.textContent = JSON.stringify(parsed, null, 2);
+        } catch {
+          output.textContent = text;
+        }
+      } catch (err) {
+        statusBadge.textContent = 'Gagal terhubung';
+        output.textContent = `Error: ${err instanceof Error ? err.message : String(err)}`;
+      }
+    }
+
+    runBtn?.addEventListener('click', () => {
+      let parsedArgs = {};
+      try {
+        parsedArgs = JSON.parse(argsInput?.value || '{}');
+      } catch (err) {
+        if (statusBadge && output) {
+          statusBadge.textContent = 'JSON Arguments tidak valid';
+          output.textContent = String(err);
+        }
+        return;
+      }
+      sendRpc({
+        jsonrpc: '2.0',
+        id: reqId++,
+        method: 'tools/call',
+        params: {
+          name: toolSelect?.value || 'query_open_dataset',
+          arguments: parsedArgs,
+        },
+      });
+    });
+
+    listBtn?.addEventListener('click', () => {
+      sendRpc({
+        jsonrpc: '2.0',
+        id: reqId++,
+        method: 'tools/list',
+        params: {},
+      });
+    });
+  })();
+</script>
+
+<style>
+  .playground-shell {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 1.5rem;
+  }
+  .pg-top {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+  }
+  .badge-live {
+    display: inline-block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--emerald-bright);
+    background: var(--emerald-soft);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    border-radius: 999px;
+    padding: 0.2rem 0.6rem;
+    margin-bottom: 0.5rem;
+  }
+  .pg-top h2 {
+    font-size: 1.25rem;
+    margin-bottom: 0.25rem;
+  }
+  .pg-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .pg-preset {
+    background: rgba(9, 9, 11, 0.85);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 0.36rem 0.78rem;
+    font-size: 0.78rem;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .pg-preset:hover,
+  .pg-preset.active {
+    color: var(--emerald-bright);
+    border-color: var(--border-hover);
+    background: var(--emerald-soft);
+  }
+  .pg-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    gap: 1.25rem;
+    align-items: start;
+  }
+  @media (max-width: 860px) {
+    .pg-grid { grid-template-columns: 1fr; }
+  }
+  .pg-pane {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+  .pg-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .pg-field label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .pg-field select,
+  .pg-field textarea {
+    width: 100%;
+    background: #09090b;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.7rem 0.85rem;
+    font-size: 0.84rem;
+    line-height: 1.5;
+  }
+  .pg-field select:focus,
+  .pg-field textarea:focus {
+    outline: none;
+    border-color: var(--emerald);
+  }
+  .pg-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+  }
+  .pg-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.78rem;
+    color: var(--emerald-bright);
+  }
+  .muted { color: var(--muted); font-size: 0.92rem; }
+</style>

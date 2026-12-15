@@ -1,0 +1,21 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Halaman Tidak Ditemukan (404) — KarawangDev MCP"
+  description="Halaman tidak ditemukan di portal KarawangDev MCP Server."
+  path="/404"
+>
+  <main class="container" id="main" style="padding: 5rem 1.5rem; text-align: center;">
+    <span class="kicker">HTTP 404</span>
+    <h1 style="margin: 0 auto 1rem;">Endpoint atau Halaman Tidak Ditemukan</h1>
+    <p class="lead" style="margin: 0 auto 1.75rem;">
+      Untuk koneksi client MCP, arahkan URL ke <span class="mono">https://mcp.karawangdev.com/mcp</span>.
+    </p>
+    <div style="display:flex;justify-content:center;gap:0.75rem;flex-wrap:wrap;">
+      <a href="/" class="btn btn-primary">Kembali ke Beranda</a>
+      <a href="/playground" class="btn">Buka Playground</a>
+    </div>
+  </main>
+</BaseLayout>

@@ -1,0 +1,62 @@
+{
+  "name": "@karawangdev/mcp",
+  "version": "1.0.0",
+  "private": false,
+  "type": "module",
+  "description": "Official Model Context Protocol (MCP) server for KarawangDev: Open Karawang civic datasets, community telemetry, Karawang: Sanggabuana/Pakisjaya/Industrial theme tokens, and KarawangSans font.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/karawangdev/karawang-mcp.git"
+  },
+  "homepage": "https://mcp.karawangdev.com",
+  "bugs": {
+    "url": "https://github.com/karawangdev/karawang-mcp/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "karawang",
+    "karawangdev",
+    "open-data",
+    "ai-tools",
+    "cursor",
+    "claude"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "bin": {
+    "karawang-mcp": "./bin/karawang-mcp.mjs"
+  },
+  "exports": {
+    ".": "./src/mcp/server.mjs",
+    "./catalog": "./src/mcp/catalog.mjs",
+    "./handlers": "./src/mcp/handlers.mjs"
+  },
+  "files": [
+    "bin",
+    "src/mcp",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "dev": "astro dev",
+    "test": "node --test tests/mcp.test.mjs",
+    "check": "node --test tests/mcp.test.mjs && astro check",
+    "build": "node --test tests/mcp.test.mjs && astro check && astro build",
+    "mcp": "node ./bin/karawang-mcp.mjs",
+    "preview": "npx wrangler pages dev ./dist",
+    "deploy": "npm run build && npx wrangler pages deploy ./dist --project-name=karawang-mcp --branch=main"
+  },
+  "dependencies": {
+    "astro": "^5.18.2"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "@astrojs/astro2tsx": "0.1.5"
+  }
+}

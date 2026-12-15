@@ -1,0 +1,183 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import McpPlayground from '../components/McpPlayground.astro';
+import {
+  CLIENT_CONFIGS,
+  FAQ_ITEMS,
+  MCP_ENDPOINT,
+  PROMPTS,
+  REPO_URL,
+  RESOURCES,
+  SERVER_INFO,
+  SITE_ORIGIN,
+  TOOLS,
+} from '../data/mcpPortal';
+
+const schemas = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'KarawangDev MCP Server',
+    url: `${SITE_ORIGIN}/`,
+    inLanguage: 'id-ID',
+    publisher: { '@type': 'Organization', name: 'KarawangDev', url: 'https://karawangdev.com/' },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: SERVER_INFO.title,
+    applicationCategory: 'DeveloperApplication',
+    operatingSystem: 'Windows, macOS, Linux',
+    url: `${SITE_ORIGIN}/`,
+    softwareVersion: SERVER_INFO.version,
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'IDR' },
+    provider: { '@type': 'Organization', name: 'KarawangDev', url: 'https://karawangdev.com/' },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: FAQ_ITEMS.map((item) => ({
+      '@type': 'Question',
+      name: item.q,
+      acceptedAnswer: { '@type': 'Answer', text: item.a },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title="KarawangDev MCP Server — Open Data, Theme & Komunitas untuk AI Agents"
+  description="Model Context Protocol (MCP) server resmi KarawangDev. Sambungkan Cursor, Claude Code, VS Code, dan Antigravity ke 22 dataset Open Karawang, Karawang Theme, KarawangSans, dan API komunitas."
+  path="/"
+  activeNav="home"
+  structuredData={schemas}
+>
+  <section class="hero">
+    <div class="hero-inner">
+      <span class="kicker">MODEL CONTEXT PROTOCOL · KARAWANGDEV</span>
+      <h1>Satu Server MCP untuk Seluruh Data &amp; Design System KarawangDev</h1>
+      <p class="lead">
+        Sambungkan AI coding assistant ke <span class="mono">{TOOLS.length} tools</span>, <span class="mono">{RESOURCES.length} resources</span>, dan <span class="mono">{PROMPTS.length} prompts</span>: data 30 kecamatan &amp; 309 desa Karawang, kawasan industri, showcase komunitas, token <span class="mono">Karawang Theme</span>, hingga font <span class="mono">KarawangSans</span>.
+      </p>
+      <div class="hero-actions">
+        <a href="/playground" class="btn btn-primary">Buka Playground</a>
+        <a href="/tools" class="btn">Katalog {TOOLS.length} Tools</a>
+        <a href="/docs" class="btn">Panduan Setup</a>
+      </div>
+    </div>
+  </section>
+
+  <main class="container" id="main">
+    <div class="grid-3">
+      <section class="card">
+        <h2>Tanpa Halusinasi Data Lokal</h2>
+        <p class="muted">
+          AI langsung mengambil data asli dari REST API <span class="mono">open.karawangdev.com</span> (kode BPS, kode pos, sekolah, RS, jembatan, dan kawasan industri) bukan menebak dari memori.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>Siap Remote HTTP &amp; Stdio</h2>
+        <p class="muted">
+          Pakai langsung lewat URL <span class="mono">{MCP_ENDPOINT}</span> tanpa install apa pun, atau jalankan lokal dengan <span class="mono">npx -y github:karawangdev/karawang-mcp</span>.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>Design System Terintegrasi</h2>
+        <p class="muted">
+          Agent bisa menarik token <span class="mono">Sanggabuana</span>, <span class="mono">Pakisjaya</span>, <span class="mono">Industrial</span>, CSS variables, preset Tailwind, serta stylesheet <span class="mono">KarawangSans</span> secara otomatis.
+        </p>
+      </section>
+    </div>
+
+    <section class="section">
+      <div class="sec-head">
+        <div>
+          <h2>Quick Setup (Copy-Paste Config)</h2>
+          <p class="muted">Tempel salah satu konfigurasi di bawah ke editor AI kamu — tidak butuh API key.</p>
+        </div>
+        <a href="/docs" class="btn">Semua Klien &rarr;</a>
+      </div>
+      <div class="grid-2">
+        {CLIENT_CONFIGS.slice(0, 2).map((cfg) => (
+          <article class="card">
+            <h3>{cfg.label}</h3>
+            <p class="muted" style="margin: 0.4rem 0 0.85rem;">{cfg.desc}</p>
+            <pre>{cfg.code}</pre>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="section">
+      <McpPlayground />
+    </section>
+
+    <section class="section">
+      <div class="sec-head">
+        <div>
+          <h2>Ringkasan Tools Utama</h2>
+          <p class="muted">Read-only, deterministik, bebas CORS, dan aman dijalankan AI assistant.</p>
+        </div>
+        <a href="/tools" class="btn">Lihat Semua Tools &rarr;</a>
+      </div>
+      <div class="grid-3">
+        {TOOLS.slice(0, 6).map((t) => (
+          <article class="card">
+            <div class="mono tool-name">{t.name}</div>
+            <p class="muted" style="margin-top: 0.5rem;">{t.description}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>FAQ Singkat</h2>
+      <div class="grid-2" style="margin-top: 1rem;">
+        {FAQ_ITEMS.map((item) => (
+          <article class="card">
+            <h3>{item.q}</h3>
+            <p class="muted" style="margin-top: 0.45rem;">{item.a}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="section card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
+      <div>
+        <h2>Open Source di GitHub</h2>
+        <p class="muted">Lisensi MIT · Kontribusi tool baru, dataset baru, atau port editor sangat terbuka.</p>
+      </div>
+      <a href={REPO_URL} target="_blank" rel="noopener" class="btn btn-primary">Lihat Repo karawang-mcp &rarr;</a>
+    </section>
+  </main>
+</BaseLayout>
+
+<style>
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+  .section { margin-top: 3rem; }
+  .sec-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.15rem;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1rem;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 1rem;
+  }
+  h2 { font-size: 1.35rem; margin-bottom: 0.25rem; }
+  h3 { font-size: 1rem; color: var(--text); }
+  .tool-name { font-size: 0.88rem; font-weight: 600; color: var(--emerald-bright); }
+  .muted { color: var(--muted); font-size: 0.92rem; }
+</style>
