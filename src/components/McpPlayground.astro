@@ -48,10 +48,10 @@ const PRESETS = [
 <section class="playground-shell" id="mcp-playground" data-endpoint={endpoint}>
   <div class="pg-top">
     <div>
-      <span class="badge-live">STREAMABLE HTTP JSON-RPC 2.0</span>
+      <span class="badge-live">STREAMABLE HTTP JSON-RPC 2.0 · API KEY REQUIRED</span>
       <h2>Live MCP Tool Playground</h2>
       <p class="muted">
-        Uji langsung panggilan <span class="mono">tools/call</span> ke endpoint <span class="mono">https://mcp.karawangdev.com/mcp</span> dari browser.
+        Uji langsung panggilan <span class="mono">tools/call</span> ke endpoint <span class="mono">https://mcp.karawangdev.com/mcp</span> memakai API key KarawangDev (<span class="mono">mcp:use</span> atau <span class="mono">all</span>).
       </p>
     </div>
     <div class="pg-presets" role="group" aria-label="Preset MCP">
@@ -71,6 +71,21 @@ const PRESETS = [
   <div class="pg-grid">
     <div class="pg-pane">
       <div class="pg-field">
+        <div class="pg-label-row">
+          <label for="mcp-api-key-input">KarawangDev API Key</label>
+          <a href="https://karawangdev.com/profile" target="_blank" rel="noopener" class="pg-link">Buat Key di Profile &nearr;</a>
+        </div>
+        <input
+          id="mcp-api-key-input"
+          type="password"
+          class="mono"
+          placeholder="karawangdev_..."
+          autocomplete="off"
+          spellcheck="false"
+        />
+      </div>
+
+      <div class="pg-field">
         <label for="mcp-tool-select">Tool Name</label>
         <select id="mcp-tool-select" class="mono">
           <option value="query_open_dataset">query_open_dataset</option>
@@ -87,7 +102,7 @@ const PRESETS = [
 
       <div class="pg-field">
         <label for="mcp-args-input">Arguments (JSON)</label>
-        <textarea id="mcp-args-input" class="mono" rows="7" spellcheck="false">{JSON.stringify(PRESETS[0].args, null, 2)}</textarea>
+        <textarea id="mcp-args-input" class="mono" rows="6" spellcheck="false">{JSON.stringify(PRESETS[0].args, null, 2)}</textarea>
       </div>
 
       <div class="pg-actions">
@@ -98,10 +113,10 @@ const PRESETS = [
 
     <div class="pg-pane">
       <div class="pg-meta">
-        <span class="mono" id="mcp-status-badge">Siap dijalankan</span>
+        <span class="mono" id="mcp-status-badge">Masukkan API key lalu jalankan</span>
         <span class="mono" id="mcp-latency-badge">— ms</span>
       </div>
-      <pre id="mcp-output" class="mono" style="min-height: 260px; max-height: 430px; overflow: auto;">Klik "Jalankan tools/call" untuk mengirim request JSON-RPC 2.0 ke {endpoint}...</pre>
+      <pre id="mcp-output" class="mono" style="min-height: 290px; max-height: 450px; overflow: auto;">Isi API key (scope mcp:use atau all) lalu klik "Jalankan tools/call" untuk mengirim request JSON-RPC 2.0 ke {endpoint}...</pre>
     </div>
   </div>
 </section>
@@ -111,6 +126,7 @@ const PRESETS = [
     const root = document.getElementById('mcp-playground');
     if (!root) return;
     const endpoint = root.getAttribute('data-endpoint') || '/mcp';
+    const keyInput = document.getElementById('mcp-api-key-input');
     const toolSelect = document.getElementById('mcp-tool-select');
     const argsInput = document.getElementById('mcp-args-input');
     const runBtn = document.getElementById('mcp-run-btn');
@@ -135,13 +151,22 @@ const PRESETS = [
 
     async function sendRpc(payload) {
       if (!output || !statusBadge || !latencyBadge) return;
+      const apiKey = (keyInput?.value || '').trim();
+      const headers = {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      };
+      if (apiKey) {
+        headers.Authorization = `Bearer ${apiKey}`;
+      }
+
       statusBadge.textContent = 'Mengirim JSON-RPC...';
       latencyBadge.textContent = '...';
       const t0 = performance.now();
       try {
         const res = await fetch(endpoint, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          headers,
           body: JSON.stringify(payload),
         });
         const elapsed = Math.round(performance.now() - t0);
@@ -263,11 +288,24 @@ const PRESETS = [
     flex-direction: column;
     gap: 0.4rem;
   }
+  .pg-label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .pg-link {
+    font-size: 0.76rem;
+    color: var(--emerald-bright);
+    text-decoration: none;
+  }
+  .pg-link:hover { text-decoration: underline; }
   .pg-field label {
     font-size: 0.8rem;
     font-weight: 600;
     color: var(--muted);
   }
+  .pg-field input,
   .pg-field select,
   .pg-field textarea {
     width: 100%;
@@ -279,6 +317,7 @@ const PRESETS = [
     font-size: 0.84rem;
     line-height: 1.5;
   }
+  .pg-field input:focus,
   .pg-field select:focus,
   .pg-field textarea:focus {
     outline: none;

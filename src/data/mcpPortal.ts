@@ -11,13 +11,16 @@ export { PROMPTS, RESOURCES, SERVER_INFO, TOOLS };
 export const CLIENT_CONFIGS = [
   {
     id: 'remote-http',
-    label: 'Remote HTTP (Cursor / Claude Code / Antigravity / Windsurf)',
-    desc: 'Tanpa install lokal. Tempel konfigurasi Streamable HTTP langsung ke file konfigurasi MCP client kamu.',
+    label: 'Remote HTTP (Cursor / Antigravity / Windsurf)',
+    desc: 'Buat API key (scope mcp:use atau all) di karawangdev.com/profile lalu tempel di konfigurasi MCP client.',
     code: JSON.stringify(
       {
         mcpServers: {
           karawangdev: {
             url: 'https://mcp.karawangdev.com/mcp',
+            headers: {
+              Authorization: 'Bearer karawangdev_GANTI_DENGAN_API_KEY_KAMU',
+            },
           },
         },
       },
@@ -28,13 +31,24 @@ export const CLIENT_CONFIGS = [
   {
     id: 'vscode',
     label: 'VS Code (.vscode/mcp.json)',
-    desc: 'Konfigurasi native VS Code Copilot Agent mode via Streamable HTTP atau stdio.',
+    desc: 'Konfigurasi VS Code Copilot Agent mode dengan input rahasia agar API key tidak masuk Git.',
     code: JSON.stringify(
       {
+        inputs: [
+          {
+            type: 'promptString',
+            id: 'karawangdev-api-key',
+            description: 'KarawangDev API Key (scope mcp:use atau all)',
+            password: true,
+          },
+        ],
         servers: {
           karawangdev: {
             type: 'http',
             url: 'https://mcp.karawangdev.com/mcp',
+            headers: {
+              Authorization: 'Bearer ${input:karawangdev-api-key}',
+            },
           },
         },
       },
@@ -45,19 +59,22 @@ export const CLIENT_CONFIGS = [
   {
     id: 'claude-cli',
     label: 'Claude Code CLI',
-    desc: 'Tambahkan langsung dari terminal dalam satu perintah.',
-    code: 'claude mcp add --transport http karawangdev https://mcp.karawangdev.com/mcp',
+    desc: 'Tambahkan langsung dari terminal dengan header Authorization Bearer.',
+    code: 'claude mcp add --transport http karawangdev https://mcp.karawangdev.com/mcp \\\n  --header "Authorization: Bearer karawangdev_GANTI_DENGAN_API_KEY_KAMU"',
   },
   {
     id: 'stdio-local',
     label: 'Local Stdio (npx GitHub)',
-    desc: 'Alternatif lokal memakai Node.js >= 20 tanpa dependensi runtime tambahan.',
+    desc: 'Mode stdio memakai Node.js >= 20 dengan env KARAWANGDEV_API_KEY.',
     code: JSON.stringify(
       {
         mcpServers: {
           karawangdev: {
             command: 'npx',
             args: ['-y', 'github:karawangdev/karawang-mcp'],
+            env: {
+              KARAWANGDEV_API_KEY: 'karawangdev_GANTI_DENGAN_API_KEY_KAMU',
+            },
           },
         },
       },
@@ -91,12 +108,12 @@ export const FAQ_ITEMS = [
     a: 'KarawangDev MCP menyambungkan AI coding assistant (Cursor, Claude, VS Code Copilot, Windsurf, Antigravity) langsung ke data resmi Kabupaten Karawang (open.karawangdev.com), informasi komunitas & showcase (karawangdev.com), palet warna Karawang Theme, dan CSS/CDN font KarawangSans secara real-time.',
   },
   {
-    q: 'Apakah harus install package secara lokal untuk memakainya?',
-    a: 'Tidak wajib. Kamu bisa langsung menghubungkan endpoint Remote Streamable HTTP https://mcp.karawangdev.com/mcp tanpa install apa pun, atau memakai mode stdio lokal melalui npx -y github:karawangdev/karawang-mcp.',
+    q: 'Apakah KarawangDev MCP membutuhkan API key?',
+    a: 'Ya. Sama seperti Open Karawang API dan Kara AI, setiap request POST ke /mcp wajib menyertakan API key KarawangDev (karawangdev_...) dengan scope "mcp:use" atau "all" melalui header Authorization: Bearer <key> atau X-API-Key. API key bisa dibuat gratis oleh member di https://karawangdev.com/profile.',
   },
   {
-    q: 'Apakah KarawangDev MCP membutuhkan API key?',
-    a: 'Tidak. Seluruh endpoint baca publik ekosistem KarawangDev terbuka gratis tanpa login atau API key.',
+    q: 'Apakah harus install package secara lokal untuk memakainya?',
+    a: 'Tidak wajib. Kamu bisa langsung menghubungkan endpoint Remote Streamable HTTP https://mcp.karawangdev.com/mcp tanpa install apa pun, atau memakai mode stdio lokal melalui npx -y github:karawangdev/karawang-mcp dengan env KARAWANGDEV_API_KEY.',
   },
   {
     q: 'Dataset apa saja yang bisa diakses lewat MCP ini?',

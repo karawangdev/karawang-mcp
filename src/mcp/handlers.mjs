@@ -8,12 +8,17 @@ import {
 
 const DEFAULT_TIMEOUT_MS = 7000;
 
-async function fetchWithTimeout(fetchImpl, url, accept = 'application/json') {
+async function fetchWithTimeout(fetchImpl, url, accept = 'application/json', apiKey = '') {
+  const headers = {
+    Accept: accept,
+    'User-Agent': 'KarawangDev-MCP/1.0 (+https://mcp.karawangdev.com)',
+  };
+  if (apiKey && new URL(url).hostname.endsWith('.karawangdev.com')) {
+    headers['X-API-Key'] = apiKey;
+  }
+
   const res = await fetchImpl(url, {
-    headers: {
-      Accept: accept,
-      'User-Agent': 'KarawangDev-MCP/1.0 (+https://mcp.karawangdev.com)',
-    },
+    headers,
     signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
   });
   if (!res.ok) {
@@ -22,13 +27,13 @@ async function fetchWithTimeout(fetchImpl, url, accept = 'application/json') {
   return res;
 }
 
-async function fetchJson(fetchImpl, url) {
-  const res = await fetchWithTimeout(fetchImpl, url, 'application/json');
+async function fetchJson(fetchImpl, url, apiKey = '') {
+  const res = await fetchWithTimeout(fetchImpl, url, 'application/json', apiKey);
   return res.json();
 }
 
-async function fetchText(fetchImpl, url) {
-  const res = await fetchWithTimeout(fetchImpl, url, 'text/plain, text/css, application/json');
+async function fetchText(fetchImpl, url, apiKey = '') {
+  const res = await fetchWithTimeout(fetchImpl, url, 'text/plain, text/css, application/json', apiKey);
   return res.text();
 }
 
@@ -47,6 +52,7 @@ function asTextResult(data) {
 
 export async function executeTool(name, args = {}, ctx = {}) {
   const fetchImpl = ctx.fetchImpl || fetch;
+  const apiKey = typeof ctx.apiKey === 'string' ? ctx.apiKey : '';
 
   switch (name) {
     case 'get_community_overview': {
@@ -175,7 +181,7 @@ export async function executeTool(name, args = {}, ctx = {}) {
         url.searchParams.set('limit', String(limit));
       }
 
-      const payload = await fetchJson(fetchImpl, url.toString());
+      const payload = await fetchJson(fetchImpl, url.toString(), apiKey);
 
       if (dataset.format === 'GeoJSON' && payload && Array.isArray(payload.features)) {
         return asTextResult({

@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
+import { authenticateMcpRequest, hashApiKey } from '../src/mcp/auth.mjs';
 import { PROMPTS, RESOURCES, TOOLS, handleJsonRpcMessage, handleJsonRpcPayload } from '../src/mcp/server.mjs';
 
 function createMockFetch() {
@@ -94,6 +96,33 @@ function createMockFetch() {
     }
 
     return new Response('Not Found', { status: 404 });
+  };
+}
+
+function createFakeDb(recordsByHash) {
+  let lastUsedUpdates = 0;
+  return {
+    getLastUsedUpdates: () => lastUsedUpdates,
+    prepare(sql) {
+      return {
+        bind(arg) {
+          return {
+            async first() {
+              if (sql.includes('FROM api_keys')) {
+                return recordsByHash.get(arg) ?? null;
+              }
+              return null;
+            },
+            async run() {
+              if (sql.includes('UPDATE api_keys SET last_used_at')) {
+                lastUsedUpdates += 1;
+              }
+              return { success: true };
+            },
+          };
+        },
+      };
+    },
   };
 }
 
@@ -231,22 +260,80 @@ test('resources/read and prompts/get return valid structures and handle errors',
   assert.equal(badBatch.error.code, -32600);
 });
 
-test('stdio CLI handles initialize, ping, and tools/list over stdin/stdout', async () => {
+test('authenticateMcpRequest enforces API key, expiry, and mcp:use scope', async () => {
+  const validMcpKey = 'karawangdev_ValidMcpKey1234567890abcd';
+  const expiredKey = 'karawangdev_ExpiredKey1234567890abcde';
+  const wrongScopeKey = 'karawangdev_WrongScope1234567890abcde';
+
+  const db = createFakeDb(
+    new Map([
+      [
+        await hashApiKey(validMcpKey),
+        { id: 1, member_id: 7, github_username: 'zulkarnen', scopes: '["mcp:use"]', expires_at: null },
+      ],
+      [
+        await hashApiKey(expiredKey),
+        { id: 2, member_id: 7, github_username: 'zulkarnen', scopes: '["all"]', expires_at: '2020-01-01 00:00:00' },
+      ],
+      [
+        await hashApiKey(wrongScopeKey),
+        { id: 3, member_id: 7, github_username: 'zulkarnen', scopes: '["kara-ai:chat"]', expires_at: null },
+      ],
+    ])
+  );
+
+  const missing = await authenticateMcpRequest(new Request('https://mcp.karawangdev.com/mcp', { method: 'POST' }), { DB: db });
+  assert.equal(missing.ok, false);
+  assert.equal(missing.status, 401);
+
+  const wrong = await authenticateMcpRequest(
+    new Request('https://mcp.karawangdev.com/mcp', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${wrongScopeKey}` },
+    }),
+    { DB: db }
+  );
+  assert.equal(wrong.ok, false);
+  assert.equal(wrong.status, 403);
+
+  const expired = await authenticateMcpRequest(
+    new Request('https://mcp.karawangdev.com/mcp', {
+      method: 'POST',
+      headers: { 'X-API-Key': expiredKey },
+    }),
+    { DB: db }
+  );
+  assert.equal(expired.ok, false);
+  assert.equal(expired.status, 401);
+
+  const pending = [];
+  const valid = await authenticateMcpRequest(
+    new Request('https://mcp.karawangdev.com/mcp', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${validMcpKey}` },
+    }),
+    { DB: db },
+    (p) => pending.push(p)
+  );
+  await Promise.all(pending);
+  assert.equal(valid.ok, true);
+  assert.equal(valid.member.username, 'zulkarnen');
+  assert.equal(db.getLastUsedUpdates(), 1);
+});
+
+test('stdio CLI rejects requests when KARAWANGDEV_API_KEY is missing', async () => {
   const binPath = resolve(process.cwd(), 'bin/karawang-mcp.mjs');
-  const child = spawn(process.execPath, [binPath], { stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, [binPath], {
+    stdio: ['pipe', 'pipe', 'pipe'],
+    env: { ...process.env, KARAWANGDEV_API_KEY: '' },
+  });
 
   let stdout = '';
-  let stderr = '';
   child.stdout.on('data', (chunk) => {
     stdout += chunk.toString();
   });
-  child.stderr.on('data', (chunk) => {
-    stderr += chunk.toString();
-  });
 
   child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } })}\n`);
-  child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
-  child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'ping' })}\n`);
   child.stdin.end();
 
   const exitCode = await new Promise((resolveExit) => {
@@ -254,11 +341,62 @@ test('stdio CLI handles initialize, ping, and tools/list over stdin/stdout', asy
   });
 
   assert.equal(exitCode, 0);
-  assert.equal(stderr, '');
-  const lines = stdout.trim().split('\n').map((line) => JSON.parse(line));
-  assert.equal(lines.length, 2);
-  assert.equal(lines[0].id, 1);
-  assert.equal(lines[0].result.serverInfo.name, '@karawangdev/mcp');
-  assert.equal(lines[1].id, 2);
-  assert.deepEqual(lines[1].result, {});
+  const res = JSON.parse(stdout.trim());
+  assert.equal(res.error.code, -32001);
+});
+
+test('stdio CLI forwards Bearer API key to remote MCP endpoint', async () => {
+  let receivedAuth = '';
+  const server = http.createServer(async (req, res) => {
+    receivedAuth = req.headers.authorization || '';
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    const rpcRes = await handleJsonRpcPayload(body);
+    if (rpcRes === null) {
+      res.writeHead(202);
+      res.end();
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(rpcRes));
+  });
+
+  await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
+  const address = server.address();
+  const port = typeof address === 'object' && address ? address.port : 0;
+
+  try {
+    const binPath = resolve(process.cwd(), 'bin/karawang-mcp.mjs');
+    const child = spawn(process.execPath, [binPath], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: {
+        ...process.env,
+        KARAWANGDEV_API_KEY: 'karawangdev_TestCliKey12345',
+        KARAWANGDEV_MCP_URL: `http://127.0.0.1:${port}/mcp`,
+      },
+    });
+
+    let stdout = '';
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk.toString();
+    });
+
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } })}\n`);
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'ping' })}\n`);
+    child.stdin.end();
+
+    const exitCode = await new Promise((resolveExit) => {
+      child.on('close', resolveExit);
+    });
+
+    assert.equal(exitCode, 0);
+    assert.equal(receivedAuth, 'Bearer karawangdev_TestCliKey12345');
+    const byId = Object.fromEntries(stdout.trim().split('\n').map((l) => JSON.parse(l)).map((r) => [r.id, r]));
+    assert.equal(byId[1].result.serverInfo.name, '@karawangdev/mcp');
+    assert.deepEqual(byId[2].result, {});
+  } finally {
+    await new Promise((resolveClose) => server.close(resolveClose));
+  }
 });

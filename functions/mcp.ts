@@ -1,11 +1,12 @@
+import { authenticateMcpRequest } from '../src/mcp/auth.mjs';
 import { SERVER_INFO } from '../src/mcp/catalog.mjs';
 import { PROMPTS, RESOURCES, TOOLS, handleJsonRpcPayload } from '../src/mcp/server.mjs';
 
 const MCP_CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version, Authorization',
-  'Access-Control-Expose-Headers': 'Mcp-Session-Id, Mcp-Protocol-Version',
+  'Access-Control-Allow-Headers': 'Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version, Authorization, X-API-Key',
+  'Access-Control-Expose-Headers': 'Mcp-Session-Id, Mcp-Protocol-Version, WWW-Authenticate',
 };
 
 function jsonResponse(body: unknown, status = 200, extraHeaders: Record<string, string> = {}) {
@@ -20,8 +21,24 @@ function jsonResponse(body: unknown, status = 200, extraHeaders: Record<string, 
   });
 }
 
-export async function onRequest(context: { request: Request }) {
-  const { request } = context;
+function extractRequestId(payload: unknown): unknown {
+  if (Array.isArray(payload)) {
+    const first = payload.find((item) => item && typeof item === 'object' && 'id' in item);
+    return first && typeof first === 'object' ? (first as { id?: unknown }).id ?? null : null;
+  }
+  if (payload && typeof payload === 'object' && 'id' in payload) {
+    return (payload as { id?: unknown }).id ?? null;
+  }
+  return null;
+}
+
+export async function onRequest(context: {
+  request: Request;
+  env?: Record<string, unknown>;
+  waitUntil?: (promise: Promise<unknown>) => void;
+}) {
+  const { request, env = {} } = context;
+  const waitUntil = typeof context.waitUntil === 'function' ? context.waitUntil.bind(context) : undefined;
 
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: MCP_CORS_HEADERS });
@@ -37,6 +54,12 @@ export async function onRequest(context: { request: Request }) {
       endpoint: SERVER_INFO.endpoint,
       docs: SERVER_INFO.homepage,
       repository: SERVER_INFO.repository,
+      authRequired: true,
+      auth: {
+        headers: ['Authorization: Bearer <api_key>', 'X-API-Key: <api_key>'],
+        requiredScopes: ['mcp:use', 'all'],
+        createKeyUrl: 'https://karawangdev.com/profile',
+      },
       capabilities: {
         tools: TOOLS.length,
         resources: RESOURCES.length,
@@ -77,7 +100,34 @@ export async function onRequest(context: { request: Request }) {
     );
   }
 
-  const response = await handleJsonRpcPayload(payload);
+  const auth = await authenticateMcpRequest(request, env, waitUntil);
+  if (!auth.ok) {
+    const extra: Record<string, string> = {};
+    if (auth.status === 401) {
+      extra['WWW-Authenticate'] = 'Bearer realm="karawangdev-mcp", error="invalid_token"';
+    }
+    if (auth.status === 429 && auth.retryAfter) {
+      extra['Retry-After'] = String(auth.retryAfter);
+    }
+    return jsonResponse(
+      {
+        jsonrpc: '2.0',
+        id: extractRequestId(payload),
+        error: {
+          code: auth.code ?? -32001,
+          message: auth.error,
+        },
+      },
+      auth.status || 401,
+      extra
+    );
+  }
+
+  const response = await handleJsonRpcPayload(payload, {
+    apiKey: auth.apiKey,
+    member: auth.member,
+  });
+
   if (response === null) {
     return new Response(null, {
       status: 202,

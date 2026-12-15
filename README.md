@@ -9,13 +9,18 @@ Official **Model Context Protocol (MCP)** server for the KarawangDev developer e
 
 ## Quick Setup
 
+Create an API key with scope **`mcp:use`** or **`all`** at [https://karawangdev.com/profile](https://karawangdev.com/profile).
+
 ### Remote Streamable HTTP (Recommended — zero install)
 
 ```json
 {
   "mcpServers": {
     "karawangdev": {
-      "url": "https://mcp.karawangdev.com/mcp"
+      "url": "https://mcp.karawangdev.com/mcp",
+      "headers": {
+        "Authorization": "Bearer karawangdev_YOUR_API_KEY"
+      }
     }
   }
 }
@@ -28,7 +33,10 @@ Official **Model Context Protocol (MCP)** server for the KarawangDev developer e
   "mcpServers": {
     "karawangdev": {
       "command": "npx",
-      "args": ["-y", "github:karawangdev/karawang-mcp"]
+      "args": ["-y", "github:karawangdev/karawang-mcp"],
+      "env": {
+        "KARAWANGDEV_API_KEY": "karawangdev_YOUR_API_KEY"
+      }
     }
   }
 }
