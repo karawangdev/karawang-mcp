@@ -1,0 +1,118 @@
+name: Tag Release Discord Notification
+
+on:
+  push:
+    tags:
+      - 'v*'
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag release (misal v1.0.0)'
+        required: false
+
+concurrency:
+  group: tag-release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    name: Notify Discord & Changelog on Tag Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build release payload
+        env:
+          TAG_NAME: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+          RELEASE_TITLE: ${{ github.event.release.name || '' }}
+          REPO_SLUG: ${{ github.repository }}
+          PROJECT_KEY: mcp
+          PROJECT_LABEL: KarawangDev MCP
+        run: |
+          node - <<'EOF'
+          const { execFileSync } = require('node:child_process');
+          const { writeFileSync } = require('node:fs');
+
+          const tag = (process.env.TAG_NAME || '').trim();
+          const releaseTitle = (process.env.RELEASE_TITLE || '').trim();
+          const repoSlug = process.env.REPO_SLUG;
+          const key = process.env.PROJECT_KEY;
+          const label = process.env.PROJECT_LABEL;
+
+          const git = (args, silent = false) => {
+            try {
+              return execFileSync('git', args, {
+                encoding: 'utf8',
+                stdio: ['ignore', 'pipe', silent ? 'ignore' : 'pipe'],
+              }).trim();
+            } catch {
+              return '';
+            }
+          };
+
+          const headRef = tag || 'HEAD';
+          const sha = git(['rev-parse', '--short', headRef]) || 'HEAD';
+          const prevTag = tag ? git(['describe', '--tags', '--abbrev=0', `${tag}^`], true) : '';
+          const logArgs = prevTag
+            ? ['log', `${prevTag}..${headRef}`, '--no-merges', '--format=%s']
+            : ['log', '-n', '8', headRef, '--no-merges', '--format=%s'];
+          const commits = git(logArgs)
+            .split(/\r?\n/)
+            .map((s) => s.trim())
+            .filter((s) => s && !/^merge\b/i.test(s))
+            .slice(0, 8);
+
+          const version = `${key} ${tag || sha}`.slice(0, 32);
+          const title = (releaseTitle && releaseTitle !== tag
+            ? `${label}: ${releaseTitle}`
+            : `${label} ${tag || sha} Dirilis`
+          ).slice(0, 140);
+          const summary = `Rilis baru ${label} (${tag || sha}) dengan ${commits.length || 1} pembaruan.`.slice(0, 600);
+          const highlights = (commits.length > 0 ? commits : [`Rilis ${tag || sha}`]).join('\n').slice(0, 2000);
+          const ctaUrl = `https://github.com/${repoSlug}/releases/tag/${encodeURIComponent(tag || sha)}`;
+
+          writeFileSync('/tmp/release-payload.json', JSON.stringify({
+            autoRelease: {
+              version,
+              title,
+              summary,
+              highlights,
+              category: 'ecosystem',
+              cta_label: 'Lihat Rilis di GitHub',
+              cta_url: ctaUrl,
+              source_commit: `${key}-${sha}`,
+            },
+          }));
+          EOF
+
+      - name: Send release notification via karawangdev.com
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::Secret CRON_SECRET belum diset di repo ini (gunakan nilai yang sama dengan karawangdev-web)."
+            exit 1
+          fi
+          BODY=$(mktemp)
+          STATUS=$(curl -sS -o "$BODY" -w "%{http_code}" \
+            -X POST "https://karawangdev.com/api/cron/web-announcement" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Content-Type: application/json" \
+            -d @/tmp/release-payload.json)
+          echo "HTTP Status: $STATUS"
+          cat "$BODY"
+          echo ""
+          if [ "$STATUS" -lt 200 ] || [ "$STATUS" -ge 300 ]; then
+            echo "::error::Endpoint mengembalikan HTTP $STATUS"
+            exit 1
+          fi
