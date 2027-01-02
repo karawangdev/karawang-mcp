@@ -1,0 +1,143 @@
+// wang/karawang_mcp.wg — Pure-Wang stdio JSON-RPC proxy for @karawangdev/mcp.
+// Mirrors bin/karawang-mcp.mjs as a single native binary (zero Node runtime).
+//
+// Requires: wangc >= v0.1.214 (global std/ imports, dynamic stdin_read_line, https_post_auth)
+// Usage:
+//   KARAWANGDEV_API_KEY=karawangdev_... karawang-mcp-wg
+//   karawang-mcp-wg --api-key=karawangdev_...
+//   karawang-mcp-wg --version
+//   karawang-mcp-wg --help
+
+import "std/http.wg"
+import "std/http_tls.wg"
+import "std/json.wg"
+
+fn _mcp_version() -> str { return "1.0.0" }
+fn _mcp_name() -> str { return "@karawangdev/mcp" }
+fn _mcp_title() -> str { return "KarawangDev MCP Server" }
+fn _mcp_default_endpoint() -> str { return "https://mcp.karawangdev.com/mcp" }
+
+fn _mcp_write_line(line: str) -> void {
+    let _w = stdout_write_raw(line + "\n")
+}
+
+fn _mcp_print_help() -> void {
+    _mcp_write_line(_mcp_title() + " (" + _mcp_name() + " v" + _mcp_version() + ")")
+    _mcp_write_line("")
+    _mcp_write_line("Usage:")
+    _mcp_write_line("  KARAWANGDEV_API_KEY=karawangdev_... karawang-mcp-wg")
+    _mcp_write_line("  karawang-mcp-wg --api-key=karawangdev_...   Pass API key via CLI flag")
+    _mcp_write_line("  karawang-mcp-wg --version                   Print server version")
+    _mcp_write_line("")
+    _mcp_write_line("Authentication:")
+    _mcp_write_line("  API key wajib diisi (scope \"mcp:use\" atau \"all\" di https://karawangdev.com/profile).")
+    _mcp_write_line("")
+    _mcp_write_line("Remote Streamable HTTP MCP:")
+    _mcp_write_line("  " + _mcp_default_endpoint())
+    _mcp_write_line("")
+}
+
+fn _mcp_resolve_api_key() -> str {
+    let k1 = str_trim(arg_val("--api-key", ""))
+    if str_len(k1) > 0 { return k1 }
+    return str_trim(env_get("KARAWANGDEV_API_KEY"))
+}
+
+fn _mcp_post_json(url: str, api_key: str, body: str) -> str {
+    if str_starts_with(url, "https://") {
+        let resp = https_post_auth(url, api_key, body, "application/json")
+        if str_len(resp) == 0 {
+            eprint("[karawang-mcp] Error: HTTPS request failed to " + url)
+        }
+        return resp
+    }
+    let hdrs = "Accept: application/json\nAuthorization: Bearer " + api_key
+    let resp = http_request_headers("POST", url, hdrs, body, "application/json")
+    if str_len(resp) == 0 {
+        eprint("[karawang-mcp] Error: HTTP request failed to " + url)
+    }
+    return resp
+}
+
+fn _mcp_is_notification(doc: i64, root: i64) -> bool {
+    if json_kind(doc, root) != 6 { return false }
+    if !json_has_key(doc, root, "id") { return true }
+    let mnode = json_get_node(doc, root, "method")
+    if json_kind(doc, mnode) == 4 {
+        let method = json_as_str(doc, mnode)
+        if str_starts_with(method, "notifications/") { return true }
+    }
+    return false
+}
+
+fn _mcp_req_id_json(doc: i64, root: i64) -> str {
+    if json_kind(doc, root) != 6 { return "null" }
+    if !json_has_key(doc, root, "id") { return "null" }
+    let id_node = json_get_node(doc, root, "id")
+    if json_is_null(doc, id_node) { return "null" }
+    return json_stringify(doc, id_node)
+}
+
+fn main() -> i64 {
+    if arg_has("--help") || arg_has("-h") {
+        _mcp_print_help()
+        return 0
+    }
+    if arg_has("--version") || arg_has("-v") {
+        _mcp_write_line(_mcp_version())
+        return 0
+    }
+
+    let api_key = _mcp_resolve_api_key()
+    var endpoint = str_trim(env_get("KARAWANGDEV_MCP_URL"))
+    if str_len(endpoint) == 0 { endpoint = _mcp_default_endpoint() }
+
+    if str_len(api_key) == 0 {
+        eprint("[karawang-mcp] Missing KARAWANGDEV_API_KEY. Buat API key (scope \"mcp:use\" atau \"all\") di https://karawangdev.com/profile")
+    }
+
+    while true {
+        let raw_line = stdin_read_line()
+        if str_len(raw_line) == 0 { break }
+        let m = arena_mark()
+        let line = str_trim(raw_line)
+        if str_len(line) == 0 {
+            arena_reset(m)
+            continue
+        }
+
+        let doc = json_parse(line)
+        if !json_ok(doc) {
+            _mcp_write_line("{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32700,\"message\":\"Parse error: invalid JSON on stdin.\"}}")
+            arena_reset(m)
+            continue
+        }
+        let root = json_root(doc)
+
+        if str_len(api_key) == 0 {
+            if !_mcp_is_notification(doc, root) {
+                let id_json = _mcp_req_id_json(doc, root)
+                _mcp_write_line("{\"jsonrpc\":\"2.0\",\"id\":" + id_json + ",\"error\":{\"code\":-32001,\"message\":\"Missing KARAWANGDEV_API_KEY. Buat API key dengan scope \\\"mcp:use\\\" atau \\\"all\\\" di https://karawangdev.com/profile.\"}}")
+            }
+            arena_reset(m)
+            continue
+        }
+
+        let raw_resp = _mcp_post_json(endpoint, api_key, line)
+        if str_len(raw_resp) == 0 {
+            arena_reset(m)
+            continue
+        }
+        let status = http_status(raw_resp)
+        if status == 202 || status == 204 {
+            arena_reset(m)
+            continue
+        }
+        let body = str_trim(http_body(raw_resp))
+        if str_len(body) > 0 {
+            _mcp_write_line(body)
+        }
+        arena_reset(m)
+    }
+    return 0
+}
